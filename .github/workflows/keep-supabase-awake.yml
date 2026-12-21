@@ -17,23 +17,27 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Ask the database for one row
         run: |
           set -u
-          files=$(git ls-files | grep -Ev '^\.github/' || true)
-          url=$(cat $files 2>/dev/null | grep -oE 'https://[a-z0-9]{20}\.supabase\.co' | head -1)
+          files=$(git ls-files '*.js' '*.html' '*.mjs')
+          if [ -z "$files" ]; then
+            echo "::warning::No site files in this repository yet."
+            exit 1
+          fi
+          url=$(cat $files 2>/dev/null | grep -aoE 'https://[a-z0-9]{20}\.supabase\.co' | head -1)
           url=${url:-https://borpamdihxbjvumzvfaf.supabase.co}
-          key=$(cat $files 2>/dev/null | grep -oE 'sb_publishable_[A-Za-z0-9_-]+' | head -1)
+          key=$(cat $files 2>/dev/null | grep -aoE 'sb_publishable_[A-Za-z0-9_-]+' | head -1)
           if [ -z "$key" ]; then
-            key=$(cat $files 2>/dev/null | grep -oE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' | head -1)
+            key=$(cat $files 2>/dev/null | grep -aoE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' | head -1)
           fi
           if [ -z "$key" ]; then
             echo "::warning::No Supabase public key found in the site files yet. Upload the site to this repository."
             exit 1
           fi
-          tables=$(cat $files 2>/dev/null | grep -oE "\.from\(['\"][A-Za-z0-9_]+['\"]\)" | grep -oE "[A-Za-z0-9_]+['\"]\)$" | tr -d "'\")" | sort -u)
+          tables=$(cat $files 2>/dev/null | grep -aoE "\.from\(['\"][A-Za-z0-9_]+['\"]\)" | grep -oE "[A-Za-z0-9_]+['\"]\)$" | tr -d "'\")" | sort -u)
           ok=0
           for t in $tables; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "$url/rest/v1/$t?select=*&limit=1" \
