@@ -1,0 +1,50 @@
+# Keeps the free Supabase database of the chess site awake.
+# Supabase pauses a free project after about 7 days without activity.
+# Once a day this asks the database for one row. It reads the Supabase
+# address, the public key and the table names from the site's own files
+# in this repository, so nothing needs to be set up by hand.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "17 6 * * *"   # every day at 06:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ask the database for one row
+        run: |
+          set -u
+          files=$(git ls-files | grep -Ev '^\.github/' || true)
+          url=$(cat $files 2>/dev/null | grep -oE 'https://[a-z0-9]{20}\.supabase\.co' | head -1)
+          url=${url:-https://borpamdihxbjvumzvfaf.supabase.co}
+          key=$(cat $files 2>/dev/null | grep -oE 'sb_publishable_[A-Za-z0-9_-]+' | head -1)
+          if [ -z "$key" ]; then
+            key=$(cat $files 2>/dev/null | grep -oE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' | head -1)
+          fi
+          if [ -z "$key" ]; then
+            echo "::warning::No Supabase public key found in the site files yet. Upload the site to this repository."
+            exit 1
+          fi
+          tables=$(cat $files 2>/dev/null | grep -oE "\.from\(['\"][A-Za-z0-9_]+['\"]\)" | grep -oE "[A-Za-z0-9_]+['\"]\)$" | tr -d "'\")" | sort -u)
+          ok=0
+          for t in $tables; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$url/rest/v1/$t?select=*&limit=1" \
+              -H "apikey: $key" -H "Authorization: Bearer $key")
+            echo "table $t: $code"
+            [ "$code" -lt 500 ] && [ "$code" != "000" ] && ok=1
+          done
+          if [ "$ok" = 0 ]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$url/rest/v1/" \
+              -H "apikey: $key" -H "Authorization: Bearer $key")
+            echo "database root: $code"
+            [ "$code" -lt 500 ] && [ "$code" != "000" ] && ok=1
+          fi
+          [ "$ok" = 1 ]
