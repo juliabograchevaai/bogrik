@@ -483,8 +483,19 @@ function statusBody(){
  else if(SY.at)s+='<p>'+esc(fmt(U.st_ok,{t:whenStr(SY.at)}))+'</p>';
  return s+'<p class="small">'+esc(fmt(U.st_have,c))+'</p>'}
 // little cloud on the home screen: green when progress is safe online, orange when it is only on this device
-function badge(){const b=$('cl');if(!b)return;const ok=!!(sb&&user&&!SY.dirty&&syncState!=='wait');
- b.className='ib cl '+(ok?'ok':syncState==='saving'?'busy':'warn');b.setAttribute('aria-label',ok?U.cl_ok:U.cl_out);b.title=ok?U.cl_ok:U.cl_out}
+// account button in the top corner: "Sign in" when signed out, a round letter when signed in (orange dot = not yet saved online)
+function syncLine(){if(syncState==='saving')return U.st_saving;if(syncState==='wait'||SY.dirty&&syncState!=='ok')return U.st_wait;return SY.at?fmt(U.st_ok,{t:whenStr(SY.at)}):''}
+function badge(){const b=$('acct');if(!b)return;const m=$('amenu');
+ if(!(sb&&user)){b.className='acct';b.textContent=U.signin;b.setAttribute('aria-label',U.signin);if(m)m.hidden=true;return}
+ const ok=!SY.dirty&&syncState!=='wait';b.className='acct in'+(ok?'':' warn');b.textContent=(user.email||'?').trim().charAt(0);b.setAttribute('aria-label',user.email||'');
+ if(m&&!m.hidden)fillMenu()}
+function fillMenu(){const m=$('amenu');if(!m||!user)return;
+ m.innerHTML='<p class="small">'+esc(U.menu_in)+'</p><p class="em">'+esc(user.email||'')+'</p><p class="small">'+esc(syncLine())+'</p>'+
+  '<button id="m_par">'+esc(U.parent)+'</button><button id="m_lo">'+esc(U.logout)+'</button>';
+ $('m_par').onclick=()=>{m.hidden=true;go('parent')};
+ $('m_lo').onclick=async()=>{m.hidden=true;try{await sb.auth.signOut()}catch(x){}user=null;syncState='';cloudMsg=U.logged_out;badge();renderParent()}}
+$('acct').onclick=e=>{e.stopPropagation();const m=$('amenu');if(!(sb&&user)){go('parent');return}m.hidden=!m.hidden;if(!m.hidden)fillMenu()};
+document.addEventListener('click',e=>{const m=$('amenu');if(m&&!m.hidden&&!m.contains(e.target))m.hidden=true});
 function refreshCloud(){badge();const box=$('cst');if(box)box.innerHTML=statusBody()}
 function renderParent(){
  badge();

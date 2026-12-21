@@ -30,7 +30,7 @@ h1,h2,h3{font-weight:700;line-height:1.1;margin:0}
 <body>
 
 <style>
-.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px;position:relative}
 .top h2{flex:1;font-size:22px}
 .ib{width:52px;height:52px;border-radius:16px;background:var(--card);font-size:24px;box-shadow:var(--sh);flex:none;display:grid;place-items:center}
 .ib:active,.btn:active,.op:active,.nmb:active{transform:scale(.97);box-shadow:var(--sh2)}
@@ -61,7 +61,7 @@ h1,h2,h3{font-weight:700;line-height:1.1;margin:0}
 .soon small{color:var(--soft)}
 </style>
 <section id="home" class="on">
-  <div class="top"><span class="total" id="tot"></span><span style="flex:1"></span><button class="ib cl" id="cl" data-go="parent">&#9729;&#65039;</button><button class="ib" data-go="parent" aria-label="settings">&#9881;&#65039;</button></div>
+  <div class="top"><span class="total" id="tot"></span><span style="flex:1"></span><button class="acct" id="acct"></button><button class="ib" data-go="parent" aria-label="settings">&#9881;&#65039;</button><div class="menu" id="amenu" hidden></div></div>
   <div class="lvls" id="lvls"></div>
   <div class="lvh" id="lvh"></div>
   <div class="path" id="path"></div>
@@ -126,9 +126,12 @@ input{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:2px sol
 [dir=rtl] .back{transform:scaleX(-1)}
 .ask{background:var(--card);border-radius:16px;padding:12px 14px;margin:8px 0;box-shadow:var(--sh)}
 .ask p{margin:0 0 6px}
-.cl{position:relative}
-.cl::after{content:"";position:absolute;inset-inline-end:5px;bottom:5px;width:15px;height:15px;border-radius:50%;border:2px solid var(--card);background:#9A8C86}
-.cl.ok::after{background:var(--ok)}.cl.warn::after{background:#F2A23A}
+.acct{height:52px;border-radius:16px;background:var(--card);box-shadow:var(--sh);padding:0 18px;font-weight:700;font-size:17px;color:var(--plum);flex:none;position:relative}
+.acct.in{width:52px;padding:0;border-radius:50%;background:var(--plum);color:#fff;font-size:22px;text-transform:uppercase}
+.acct.in.warn::after{content:"";position:absolute;inset-inline-end:0;bottom:0;width:15px;height:15px;border-radius:50%;border:2px solid var(--bg);background:#F2A23A}
+.menu{position:absolute;top:60px;inset-inline-end:0;z-index:4;background:var(--card);border-radius:18px;box-shadow:0 10px 30px rgba(91,63,140,.25);padding:14px;width:min(300px,100%)}
+.menu p{margin:0 0 8px;font-size:15px}.menu .em{font-weight:700;font-size:16px;word-break:break-all}
+.menu button{display:block;width:100%;text-align:start;padding:10px 4px;font-weight:700;border-top:1px solid rgba(0,0,0,.08)}
 .acc{background:var(--card);border-radius:18px;padding:10px 14px;box-shadow:var(--sh);border-inline-start:7px solid #F2A23A}
 .acc.in{border-inline-start-color:var(--ok)}
 .acc p{margin:6px 0}

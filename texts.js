@@ -254,8 +254,8 @@ window.TEXTS=
    "logged_out": "Вы вышли. Звёзды на этом устройстве остались, но в интернет больше не сохраняются.",
    "welcome": "Готово, вы вошли. Прогресс с этого устройства и из интернета объединён и сохранён.",
    "today": "сегодня в {h}",
-   "cl_ok": "Прогресс сохранён в интернете",
-   "cl_out": "Прогресс не сохраняется в интернете"
+   "signin": "Войти",
+   "menu_in": "Вы вошли как"
   },
   "lessons": [
    "Шахматная доска",
@@ -650,8 +650,8 @@ window.TEXTS=
    "logged_out": "יצאתם מהחשבון. הכוכבים במכשיר הזה נשארו, אבל הם כבר לא נשמרים באינטרנט.",
    "welcome": "מעולה, נכנסתם. ההתקדמות מהמכשיר הזה ומהאינטרנט אוחדה ונשמרה.",
    "today": "היום ב-{h}",
-   "cl_ok": "ההתקדמות שמורה באינטרנט",
-   "cl_out": "ההתקדמות לא נשמרת באינטרנט"
+   "signin": "כניסה",
+   "menu_in": "נכנסתם בתור"
   },
   "lessons": [
    "לוח השחמט",
@@ -1046,8 +1046,8 @@ window.TEXTS=
    "logged_out": "You've signed out. Stars on this device stay, but they're no longer saved online.",
    "welcome": "Done, you're signed in. Progress from this device and from your account was combined and saved.",
    "today": "today at {h}",
-   "cl_ok": "Progress is saved online",
-   "cl_out": "Progress isn't saved online"
+   "signin": "Sign in",
+   "menu_in": "Signed in as"
   },
   "lessons": [
    "The chessboard",
