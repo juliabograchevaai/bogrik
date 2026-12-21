@@ -505,8 +505,8 @@ function renderParent(){
  let cloud='<div class="acc '+(sb&&user?'in':'out')+'"><div id="cst">'+statusBody()+'</div>';
  if(sb&&user)cloud+='<div class="row"><button class="btn main" id="sn">'+esc(U.save_now)+'</button><button class="btn" id="lo">'+esc(U.logout)+'</button><button class="btn" id="del">'+esc(U.del_btn)+'</button></div>'+
   (askDel?'<div class="ask"><p>'+esc(U.del_q)+'</p><div class="row"><button class="btn main" id="dely">'+esc(U.del_yes)+'</button><button class="btn" id="deln">'+esc(U.cancel)+'</button></div></div>':'');
- else if(sb&&pendEmail)cloud+='<p class="small">'+esc(U.save_txt)+'</p><p>'+esc(fmt(U.step2,{e:pendEmail}))+'</p><form class="row" id="cf"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="'+esc(U.code_ph)+'"><button class="btn main" type="submit">'+esc(U.code_btn)+'</button></form><p class="small">'+esc(U.spam)+'</p><div class="row"><button class="btn" id="rs">'+esc(U.resend)+'</button><button class="btn" id="oe">'+esc(U.other_email)+'</button></div>';
- else if(sb)cloud+='<p class="small">'+esc(U.save_txt)+'</p><p>'+esc(fmt(U.step1,{b:U.login}))+'</p><form class="row" id="lf"><input id="em" type="email" required autocomplete="email" placeholder="'+esc(U.email)+'"><button class="btn main" type="submit">'+esc(U.login)+'</button></form>';
+ else if(sb&&pendEmail)cloud+='<p>'+esc(fmt(U.step2,{e:pendEmail}))+'</p><p class="small">'+esc(U.spam)+'</p><div class="row"><button class="btn" id="rs">'+esc(U.resend)+'</button><button class="btn" id="oe">'+esc(U.other_email)+'</button></div>';
+ else if(sb)cloud+='<form class="row" id="lf"><input id="em" type="email" required autocomplete="email" placeholder="'+esc(U.email)+'"><button class="btn main" type="submit">'+esc(U.login)+'</button></form>';
  if(cloudMsg)cloud+='<p class="small"><b>'+esc(cloudMsg)+'</b></p>';
  cloud+='</div>';
  el.innerHTML=
@@ -533,8 +533,6 @@ function renderParent(){
    if(error)cloudMsg=error.status===429?U.wait60:U.err;else{setPend(email);if(again)cloudMsg=U.resent}}catch(x){cloudMsg=navigator.onLine===false?U.st_wait:U.err}renderParent()};
  if($('lf'))$('lf').onsubmit=e=>{e.preventDefault();send($('em').value.trim(),false)};
  if($('rs'))$('rs').onclick=()=>send(pendEmail,true);
- if($('cf'))$('cf').onsubmit=async e=>{e.preventDefault();const token=$('code').value.replace(/\D/g,'');cloudMsg='';
-  try{const{error}=await sb.auth.verifyOtp({email:pendEmail,token,type:'email'});if(error)cloudMsg=U.bad_code}catch(x){cloudMsg=U.bad_code}renderParent()};
  if($('oe'))$('oe').onclick=()=>{setPend('');cloudMsg='';renderParent()};
  if($('sn'))$('sn').onclick=()=>{cloudMsg='';markDirty();cloudSync()};
  if($('lo'))$('lo').onclick=async()=>{try{await sb.auth.signOut()}catch(x){}user=null;syncState='';cloudMsg=U.logged_out;renderParent()};
