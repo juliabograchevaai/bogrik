@@ -40,14 +40,14 @@ jobs:
           tables=$(cat $files 2>/dev/null | grep -aoE "\.from\(['\"][A-Za-z0-9_]+['\"]\)" | grep -oE "[A-Za-z0-9_]+['\"]\)$" | tr -d "'\")" | sort -u)
           ok=0
           for t in $tables; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "$url/rest/v1/$t?select=*&limit=1" \
-              -H "apikey: $key" -H "Authorization: Bearer $key")
-            echo "table $t: $code"
+            code=$(curl -s -o body.txt -w '%{http_code}' "$url/rest/v1/$t?select=*&limit=1" \
+              -H "apikey: $key")
+            echo "table $t: $code $(head -c 200 body.txt)"
             [ "$code" -lt 500 ] && [ "$code" != "000" ] && ok=1
           done
           if [ "$ok" = 0 ]; then
             code=$(curl -s -o /dev/null -w '%{http_code}' "$url/rest/v1/" \
-              -H "apikey: $key" -H "Authorization: Bearer $key")
+              -H "apikey: $key")
             echo "database root: $code"
             [ "$code" -lt 500 ] && [ "$code" != "000" ] && ok=1
           fi
