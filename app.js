@@ -105,7 +105,7 @@ const L=[
 // ================= storage =================
 let st={stars:{},pass:{},all:false,voice:'',bl:.55,lv:0,lang:''};
 try{Object.assign(st,JSON.parse(localStorage.getItem('chesskid-v3')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('chesskid-v3',JSON.stringify(st))}catch(e){}if(typeof cloudPush==='function')cloudPush()};
+const save=()=>{try{localStorage.setItem('chesskid-v3',JSON.stringify(st))}catch(e){}markDirty();cloudPush()};
 const TX=window.TEXTS;
 if(!st.lang){const nl=(navigator.language||'ru').slice(0,2);st.lang=TX[nl]?nl:'ru'}
 let LANG=TX[st.lang]?st.lang:'ru',T,U,LN,LV;
@@ -133,6 +133,7 @@ function unlocked(i){return st.all||i===0||!!st.pass[i-1]}
 function home(){
  const tot=Object.values(st.stars).reduce((a,b)=>a+b,0),cups=Object.keys(st.pass).length;
  $('tot').textContent='\u2B50 '+tot+'   \uD83C\uDFC6 '+cups+' '+U.of+' '+L.length;
+ badge();
  $('lvls').innerHTML=LV.map((l,i)=>'<button class="lvb'+(i===st.lv?' on':'')+(i?' lk':'')+'" data-v="'+i+'"><b>'+(i?'🔒':'♟︎')+'</b>'+l.n+'</button>').join('');
  const lv=LV[st.lv];
  $('lvh').innerHTML='<h1>'+lv.t+'</h1><p>'+lv.d+'</p>';
@@ -458,22 +459,48 @@ function genCheck(i){
 // ================= parent page, language, cloud saving =================
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CFG=window.APP_CONFIG||{};
-let sb=null,user=null,cloudMsg='',pendEmail='',askDel=false,askRst=false;
+let sb=null,user=null,cloudMsg='',askDel=false,askRst=false;
 try{if(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey)}catch(e){sb=null}
+// the email we sent a code to survives a page reload for an hour, so the parent can come back from the mail app
+let pendEmail='';
+try{const p=JSON.parse(localStorage.getItem('chesskid-pend')||'null');if(p&&Date.now()-p.t<3600e3)pendEmail=p.e}catch(e){}
+function setPend(e){pendEmail=e;try{if(e)localStorage.setItem('chesskid-pend',JSON.stringify({e,t:Date.now()}));else localStorage.removeItem('chesskid-pend')}catch(x){}}
+// sync bookkeeping on this device: dirty = there are changes not yet in the cloud, at = last good cloud save
+let SY={dirty:false,at:0};
+try{Object.assign(SY,JSON.parse(localStorage.getItem('chesskid-sync')||'{}'))}catch(e){}
+function saveSY(){try{localStorage.setItem('chesskid-sync',JSON.stringify(SY))}catch(e){}}
+let syncState='',syncBusy=false,syncAgain=false,retryT=0,retryMs=15000,pushT=0;
+function markDirty(){if(!SY.dirty){SY.dirty=true;saveSY()}}
+function whenStr(t){const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString(LC[LANG],{hour:'2-digit',minute:'2-digit'});
+ return d.toDateString()===n.toDateString()?fmt(U.today,{h:hm}):d.toLocaleDateString(LC[LANG],{day:'numeric',month:'long'})+', '+hm}
+function counts(){return{s:Object.values(st.stars).reduce((a,b)=>a+b,0),c:Object.keys(st.pass).length,n:L.length}}
+function statusBody(){
+ if(!sb)return '<p>'+esc(U.nocloud)+'</p>';
+ if(!user)return '<p><b>'+esc(U.st_out)+'</b></p>';
+ const c=counts();let s='<p><b>'+esc(fmt(U.st_in,{e:user.email||''}))+'</b></p>';
+ if(syncState==='saving')s+='<p>'+esc(U.st_saving)+'</p>';
+ else if(syncState==='wait'||SY.dirty&&syncState!=='ok')s+='<p>'+esc(U.st_wait)+'</p>';
+ else if(SY.at)s+='<p>'+esc(fmt(U.st_ok,{t:whenStr(SY.at)}))+'</p>';
+ return s+'<p class="small">'+esc(fmt(U.st_have,c))+'</p>'}
+// little cloud on the home screen: green when progress is safe online, orange when it is only on this device
+function badge(){const b=$('cl');if(!b)return;const ok=!!(sb&&user&&!SY.dirty&&syncState!=='wait');
+ b.className='ib cl '+(ok?'ok':syncState==='saving'?'busy':'warn');b.setAttribute('aria-label',ok?U.cl_ok:U.cl_out);b.title=ok?U.cl_ok:U.cl_out}
+function refreshCloud(){badge();const box=$('cst');if(box)box.innerHTML=statusBody()}
 function renderParent(){
+ badge();
  const el=$('par');if(!el)return;
  const ids=Object.keys(T),rec=AV[LANG]?ids.filter(i=>AV[LANG].has(i)).length:0;
  const bl=st.bl>.75?U.bot[0]:st.bl>.5?U.bot[1]:st.bl>.3?U.bot[2]:U.bot[3];
- let cloud;
- if(!sb)cloud='<p class="small">'+esc(U.nocloud)+'</p>';
- else if(user)cloud='<p class="small">'+esc(fmt(U.logged,{e:user.email||''}))+'</p><div class="row"><button class="btn" id="lo">'+esc(U.logout)+'</button><button class="btn" id="del">'+esc(U.del_btn)+'</button></div>'+
+ let cloud='<div class="acc '+(sb&&user?'in':'out')+'"><div id="cst">'+statusBody()+'</div>';
+ if(sb&&user)cloud+='<div class="row"><button class="btn main" id="sn">'+esc(U.save_now)+'</button><button class="btn" id="lo">'+esc(U.logout)+'</button><button class="btn" id="del">'+esc(U.del_btn)+'</button></div>'+
   (askDel?'<div class="ask"><p>'+esc(U.del_q)+'</p><div class="row"><button class="btn main" id="dely">'+esc(U.del_yes)+'</button><button class="btn" id="deln">'+esc(U.cancel)+'</button></div></div>':'');
- else if(pendEmail)cloud='<p class="small">'+esc(fmt(U.sent,{e:pendEmail}))+'</p><form class="row" id="cf"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="'+esc(U.code_ph)+'"><button class="btn main" type="submit">'+esc(U.code_btn)+'</button></form><div class="row"><button class="btn" id="oe">'+esc(U.other_email)+'</button></div>';
- else cloud='<p class="small">'+esc(U.save_txt)+'</p><form class="row" id="lf"><input id="em" type="email" required autocomplete="email" placeholder="'+esc(U.email)+'"><button class="btn main" type="submit">'+esc(U.login)+'</button></form>';
+ else if(sb&&pendEmail)cloud+='<p class="small">'+esc(U.save_txt)+'</p><p>'+esc(fmt(U.step2,{e:pendEmail}))+'</p><form class="row" id="cf"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="'+esc(U.code_ph)+'"><button class="btn main" type="submit">'+esc(U.code_btn)+'</button></form><p class="small">'+esc(U.spam)+'</p><div class="row"><button class="btn" id="rs">'+esc(U.resend)+'</button><button class="btn" id="oe">'+esc(U.other_email)+'</button></div>';
+ else if(sb)cloud+='<p class="small">'+esc(U.save_txt)+'</p><p>'+esc(fmt(U.step1,{b:U.login}))+'</p><form class="row" id="lf"><input id="em" type="email" required autocomplete="email" placeholder="'+esc(U.email)+'"><button class="btn main" type="submit">'+esc(U.login)+'</button></form>';
  if(cloudMsg)cloud+='<p class="small"><b>'+esc(cloudMsg)+'</b></p>';
+ cloud+='</div>';
  el.innerHTML=
-  '<h3>'+esc(U.h_lang)+'</h3><div class="row" id="langs">'+[['ru','Русский'],['he','עברית'],['en','English']].map(([c,n])=>'<button class="btn'+(c===LANG?' main':'')+'" data-lang="'+c+'">'+n+'</button>').join('')+'</div>'+
   '<h3>'+esc(U.h_save)+'</h3>'+cloud+
+  '<h3>'+esc(U.h_lang)+'</h3><div class="row" id="langs">'+[['ru','Русский'],['he','עברית'],['en','English']].map(([c,n])=>'<button class="btn'+(c===LANG?' main':'')+'" data-lang="'+c+'">'+n+'</button>').join('')+'</div>'+
   '<h3>'+esc(U.h_voice)+'</h3><div class="row"><button class="btn" id="snd">'+esc(sound?U.snd_on:U.snd_off)+'</button><button class="btn" id="tst">'+esc(U.test)+'</button></div>'+
   '<div class="row"><select id="vsel" aria-label="voice"></select></div><p class="small">'+esc(U.vinfo)+(rec?' '+esc(fmt(U.vfiles,{a:rec,b:ids.length})):'')+'</p>'+
   '<h3>'+esc(U.h_less)+'</h3><div class="row"><button class="btn" id="unl">'+esc(U.unlock)+'</button><button class="btn" id="rst">'+esc(U.reset)+'</button></div>'+
@@ -490,28 +517,45 @@ function renderParent(){
  $('rst').onclick=()=>{askRst=true;renderParent()};
  if($('rstn'))$('rstn').onclick=()=>{askRst=false;renderParent()};
  if($('rsty'))$('rsty').onclick=()=>{askRst=false;st.stars={};st.pass={};st.all=false;st.bl=.55;st.resetAt=Date.now();save();renderParent();say('ok1')};
- if($('lf'))$('lf').onsubmit=async e=>{e.preventDefault();const email=$('em').value.trim();cloudMsg='';
-  try{const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});if(error)cloudMsg=U.err;else pendEmail=email}catch(x){cloudMsg=U.err}renderParent()};
+ const send=async(email,again)=>{cloudMsg='';
+  try{const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
+   if(error)cloudMsg=error.status===429?U.wait60:U.err;else{setPend(email);if(again)cloudMsg=U.resent}}catch(x){cloudMsg=navigator.onLine===false?U.st_wait:U.err}renderParent()};
+ if($('lf'))$('lf').onsubmit=e=>{e.preventDefault();send($('em').value.trim(),false)};
+ if($('rs'))$('rs').onclick=()=>send(pendEmail,true);
  if($('cf'))$('cf').onsubmit=async e=>{e.preventDefault();const token=$('code').value.replace(/\D/g,'');cloudMsg='';
-  try{const{error}=await sb.auth.verifyOtp({email:pendEmail,token,type:'email'});if(error)cloudMsg=U.bad_code;else pendEmail=''}catch(x){cloudMsg=U.bad_code}renderParent()};
- if($('oe'))$('oe').onclick=()=>{pendEmail='';cloudMsg='';renderParent()};
- if($('lo'))$('lo').onclick=async()=>{try{await sb.auth.signOut()}catch(x){}user=null;cloudMsg='';renderParent()};
+  try{const{error}=await sb.auth.verifyOtp({email:pendEmail,token,type:'email'});if(error)cloudMsg=U.bad_code}catch(x){cloudMsg=U.bad_code}renderParent()};
+ if($('oe'))$('oe').onclick=()=>{setPend('');cloudMsg='';renderParent()};
+ if($('sn'))$('sn').onclick=()=>{cloudMsg='';markDirty();cloudSync()};
+ if($('lo'))$('lo').onclick=async()=>{try{await sb.auth.signOut()}catch(x){}user=null;syncState='';cloudMsg=U.logged_out;renderParent()};
  if($('del'))$('del').onclick=()=>{askDel=true;renderParent()};
  if($('deln'))$('deln').onclick=()=>{askDel=false;renderParent()};
- if($('dely'))$('dely').onclick=async()=>{askDel=false;try{const{error}=await sb.rpc('delete_my_account');if(error)throw error;try{await sb.auth.signOut()}catch(x){}user=null;cloudMsg=U.deleted}catch(x){cloudMsg=U.err}renderParent()};
+ if($('dely'))$('dely').onclick=async()=>{askDel=false;try{const{error}=await sb.rpc('delete_my_account');if(error)throw error;try{await sb.auth.signOut()}catch(x){}user=null;syncState='';cloudMsg=U.deleted}catch(x){cloudMsg=U.err}renderParent()};
 }
-// progress in the cloud: one row per parent account, merged with what is on the device
-let pushT=0;
-function cloudPush(){if(!sb||!user)return;clearTimeout(pushT);pushT=setTimeout(async()=>{
- try{await sb.from('progress').upsert({user_id:user.id,data:{stars:st.stars,pass:st.pass,bl:st.bl,resetAt:st.resetAt||0},updated_at:new Date().toISOString()})}catch(e){}},800)}
-async function cloudPull(){
- try{const{data}=await sb.from('progress').select('data').eq('user_id',user.id).maybeSingle();
-  const d=data&&data.data;if(d){const lr=st.resetAt||0,cr=d.resetAt||0;
-   if(cr>lr){st.stars=Object.assign({},d.stars);st.pass=Object.assign({},d.pass);st.resetAt=cr}
-   else if(cr===lr){for(const k in d.stars||{})st.stars[k]=Math.max(st.stars[k]||0,d.stars[k]);for(const k in d.pass||{})st.pass[k]=1}
-   if(typeof d.bl==='number'&&cr>=lr)st.bl=d.bl}
-  save();home()}catch(e){}}
-if(sb){sb.auth.onAuthStateChange((ev,session)=>{const was=user;user=session?session.user:null;if(user&&(!was||was.id!==user.id))cloudPull();renderParent()})}
+// progress in the cloud: one row per parent account.
+// Every save first reads the cloud row and merges it with this device (best stars win), then writes the result back,
+// so a second phone or tablet never wipes out stars earned somewhere else.
+function mergeIn(d){if(!d)return;const lr=st.resetAt||0,cr=d.resetAt||0;
+ if(cr>lr){st.stars=Object.assign({},d.stars);st.pass=Object.assign({},d.pass);st.resetAt=cr;if(typeof d.bl==='number')st.bl=d.bl}
+ else if(cr===lr){for(const k in d.stars||{})st.stars[k]=Math.max(st.stars[k]||0,d.stars[k]);for(const k in d.pass||{})st.pass[k]=1;
+  if(typeof d.bl==='number'&&!SY.dirty)st.bl=d.bl}}
+function cloudPush(){if(!sb||!user)return;clearTimeout(pushT);pushT=setTimeout(cloudSync,800)}
+async function cloudSync(){
+ if(!sb||!user)return;if(syncBusy){syncAgain=true;return}
+ syncBusy=true;clearTimeout(retryT);syncState='saving';refreshCloud();const uid=user.id;let ok=false;
+ try{const r=await sb.from('progress').select('data').eq('user_id',uid).maybeSingle();if(r.error)throw r.error;
+  mergeIn(r.data&&r.data.data);
+  try{localStorage.setItem('chesskid-v3',JSON.stringify(st))}catch(e){}
+  if(SY.dirty||!r.data){const w=await sb.from('progress').upsert({user_id:uid,data:{stars:st.stars,pass:st.pass,bl:st.bl,resetAt:st.resetAt||0},updated_at:new Date().toISOString()});if(w.error)throw w.error}
+  if(user&&user.id===uid){SY.dirty=false;SY.at=Date.now();saveSY()}ok=true;retryMs=15000}
+ catch(e){retryT=setTimeout(cloudSync,retryMs);retryMs=Math.min(retryMs*2,120000)}
+ syncBusy=false;syncState=ok?'ok':'wait';
+ if($('home').classList.contains('on'))home();refreshCloud();
+ if(syncAgain){syncAgain=false;cloudPush()}}
+if(sb){sb.auth.onAuthStateChange((ev,session)=>{const was=user;user=session?session.user:null;
+ if(user&&(!was||was.id!==user.id)){if(pendEmail){setPend('');cloudMsg=U.welcome}if(SY.uid!==user.id){SY.uid=user.id;SY.dirty=true;saveSY()}setTimeout(cloudSync,0)}
+ if(!user)syncState='';renderParent()})}
+addEventListener('online',()=>{if(user)cloudSync()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user&&!syncBusy)cloudSync()});
 // install on the phone: offline cache (works only on the real site, not inside a preview)
 try{if('serviceWorker'in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 

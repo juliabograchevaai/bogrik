@@ -61,7 +61,7 @@ h1,h2,h3{font-weight:700;line-height:1.1;margin:0}
 .soon small{color:var(--soft)}
 </style>
 <section id="home" class="on">
-  <div class="top"><span class="total" id="tot"></span><span style="flex:1"></span><button class="ib" data-go="parent" aria-label="settings">&#9881;&#65039;</button></div>
+  <div class="top"><span class="total" id="tot"></span><span style="flex:1"></span><button class="ib cl" id="cl" data-go="parent">&#9729;&#65039;</button><button class="ib" data-go="parent" aria-label="settings">&#9881;&#65039;</button></div>
   <div class="lvls" id="lvls"></div>
   <div class="lvh" id="lvh"></div>
   <div class="path" id="path"></div>
@@ -126,6 +126,12 @@ input{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:2px sol
 [dir=rtl] .back{transform:scaleX(-1)}
 .ask{background:var(--card);border-radius:16px;padding:12px 14px;margin:8px 0;box-shadow:var(--sh)}
 .ask p{margin:0 0 6px}
+.cl{position:relative}
+.cl::after{content:"";position:absolute;inset-inline-end:5px;bottom:5px;width:15px;height:15px;border-radius:50%;border:2px solid var(--card);background:#9A8C86}
+.cl.ok::after{background:var(--ok)}.cl.warn::after{background:#F2A23A}
+.acc{background:var(--card);border-radius:18px;padding:10px 14px;box-shadow:var(--sh);border-inline-start:7px solid #F2A23A}
+.acc.in{border-inline-start-color:var(--ok)}
+.acc p{margin:6px 0}
 .board{direction:ltr}
 </style>
 <section id="parent" class="par">
